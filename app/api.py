@@ -29,20 +29,23 @@ UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 
 @app.post("/analyze")
-async def analyze(
+def analyze(
     file: UploadFile = File(...),
     hand: str = "right",
-    model_path: str | None = None,
 ):
     """
     Upload a tennis video and receive coaching feedback.
 
-    - **file**: Video file (.mp4, .mov, .avi)
+    - **file**: Video file (.mp4, .mov, .avi, .mkv)
     - **hand**: Dominant hand of the player ("right" or "left")
-    - **model_path**: Optional path to a trained TF model; uses heuristics if omitted
     """
+    # plain def (not async) so FastAPI runs the slow analysis in a
+    # background thread instead of freezing the whole server
+    if hand not in ("right", "left"):
+        raise HTTPException(400, "hand must be 'right' or 'left'")
+
     allowed = {".mp4", ".mov", ".avi", ".mkv"}
-    suffix = Path(file.filename).suffix.lower()
+    suffix = Path(file.filename or "").suffix.lower()
     if suffix not in allowed:
         raise HTTPException(400, f"Unsupported file type: {suffix}")
 
@@ -57,7 +60,6 @@ async def analyze(
         result = analyze_video(
             video_path=str(video_path),
             session_id=session_id,
-            model_path=model_path,
             hand=hand,
         )
     except Exception as e:
