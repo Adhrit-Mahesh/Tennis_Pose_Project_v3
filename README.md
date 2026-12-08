@@ -9,7 +9,7 @@ Getting better at tennis usually means finding a skilled partner or booking time
 ## What it does
 
 - **Analyzes swing video** frame-by-frame using pose estimation, tracking 13 key body landmarks through the full motion
-- **Classifies shot type** as forehand, backhand, or serve using a trained classifier (91% accuracy across ~400 labeled swings)
+- **Classifies shot type** as forehand, backhand, or serve using a trained classifier (~82% 5-fold cross-validated accuracy across 406 labeled swings)
 - **Detects form errors** through a rule-based biomechanics engine built on real coaching principles (elbow angle, weight transfer, follow-through, etc.)
 - **Delivers tiered feedback**  the fewer errors detected, the more advanced the coaching resources it recommends, so beginners and advanced players get fundamentally different guidance from the same system
 
@@ -37,12 +37,15 @@ This describes the current process to arrive at the feedback and what additions 
 
 ## Design Change
 
-The original plan called for a TensorFlow-based classifier. In practice, TensorFlow introduced version conflicts with the rest of the computer vision stack that weren't worth fighting. Switching to scikit-learn's RandomForest turned a fragile environment into a stable one while still hitting 91% classification accuracy.
+The original plan called for a TensorFlow-based classifier. In practice, TensorFlow introduced version conflicts with the rest of the computer vision stack that weren't worth fighting. Switching to scikit-learn's RandomForest turned a fragile environment into a stable one.
+
+The first model reported 91% on a single train/test split. That number turned out to come from a bug: the training data had empty loading and contact phases, so the model trained on different data than it saw in real use (where it only got ~70%). After fixing it and using 5-fold cross validation, the honest number is ~82%.
 
 ## Current status
 
 - Full pipeline built and functional end-to-end
-- Shot classifier trained (91% accuracy)
+- Shot classifier trained (~82% cross-validated)
+- Left-handed players supported (swings are mirrored)
 - Rule-based biomechanics + tiered feedback engine implemented
 - Data generation pipeline: auto-detects individual swings from long video and extracts labeled training samples
 - Personal footage testing — in progress
