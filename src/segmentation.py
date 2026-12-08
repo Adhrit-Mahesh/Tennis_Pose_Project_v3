@@ -26,27 +26,34 @@ import numpy as np
 
 def detect_contact_frame(feature_sequence: list[dict], hand: str = "right") -> int:
     """
-    Estimate the contact frame index using wrist height.
+    Estimate the contact frame using wrist speed.
     Contact is approximated as the frame where the dominant wrist is
-    at its highest point (lowest y value) during a forward swing.
+    moving fastest, since racket speed peaks right around contact.
+    Falls back to the highest wrist point if there is no speed data.
+
+    NOTE: returns a position in the list (0, 1, 2...), not the original
+    video frame_idx. The old version returned frame_idx, which broke
+    segment_swing() whenever the list was a clip from a longer video.
 
     Args:
         feature_sequence: Output of feature_engineering.extract_feature_sequence()
         hand: "right" or "left"
 
     Returns:
-        Frame index of estimated contact.
+        List position of estimated contact.
     """
-    key = f"wrist_height_{hand}"
-    heights = [
-        (rec["frame_idx"], rec["features"].get(key, 1.0))
-        for rec in feature_sequence
-    ]
-    if not heights:
+    if not feature_sequence:
         return 0
+
+    speeds = np.array([rec["features"].get(f"{hand}_wrist_speed", 0.0) for rec in feature_sequence])
+    if speeds.max() > 0:
+        # light smoothing so one noisy frame doesnt win
+        smooth = np.convolve(speeds, np.ones(3) / 3, mode="same")
+        return int(np.argmax(smooth))
+
     # Lowest y = highest on screen
-    contact_idx, _ = min(heights, key=lambda x: x[1])
-    return contact_idx
+    heights = [rec["features"].get(f"wrist_height_{hand}", 1.0) for rec in feature_sequence]
+    return int(np.argmin(heights))
 
 
 def segment_swing(feature_sequence: list[dict], hand: str = "right") -> dict:
