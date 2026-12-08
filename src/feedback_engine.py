@@ -1,13 +1,14 @@
 """
 feedback_engine.py
-Translates biomechanics errors into:
-  1. Form adjustment cues  (what to fix and how)
-  2. Practice drills       (targeted exercises)
-  3. Shot placement tips   (tactical suggestions)
+Turns the list of form errors into advice a player can use:
+  1. form tips   (what to fix)
+  2. drills      (what to practice)
+  3. placement   (where to hit the ball)
+  4. one video or article to watch, based on how many errors were found
 """
 
 # ---------------------------------------------------------------------------
-# Drill library keyed by the feature/error pattern
+# Drills, one for each measurement that can go wrong
 # ---------------------------------------------------------------------------
 
 DRILL_MAP = {
@@ -74,7 +75,7 @@ DRILL_MAP = {
 }
 
 # ---------------------------------------------------------------------------
-# Shot placement tips keyed by shot type
+# Where to hit the ball, for each shot type
 # ---------------------------------------------------------------------------
 
 PLACEMENT_TIPS = {
@@ -113,11 +114,9 @@ PLACEMENT_TIPS = {
 
 
 # ---------------------------------------------------------------------------
-# PLAYER RESOURCES (YouTube videos, articles, etc.) keyed by shot type
+# Videos and articles for each shot, at 3 levels
+# Level is picked by error count: 0-1 = advanced, 2-3 = intermediate, 4+ = beginner
 # ---------------------------------------------------------------------------
-
-# Error count thresholds for skill level
-# 0-1 errors = advanced, 2-3 = intermediate, 4+ = beginner
 RESOURCES = {
     "forehand_groundstroke": [
         {
@@ -202,8 +201,8 @@ RESOURCES = {
 
 def get_resource_for_level(shot_type: str, error_count: int) -> dict:
     """
-    Pick the right resource based on how many errors were detected.
-    0-1 errors = advanced, 2-3 = intermediate, 4+ = beginner
+    Pick a video/article that fits the player.
+    Fewer errors = more advanced material.
     """
     resources = RESOURCES.get(shot_type, RESOURCES["unknown"])
     if error_count <= 1:
@@ -220,33 +219,34 @@ def get_resource_for_level(shot_type: str, error_count: int) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Main feedback generator
+# Main function
 # ---------------------------------------------------------------------------
 
 def generate_feedback(shot_type: str, errors: list[dict]) -> dict:
     """
-    Produce actionable feedback from detected biomechanics errors.
+    Build the feedback for one swing.
 
     Args:
-        shot_type: Classified shot string.
-        errors:    Output of biomechanics_engine.check_form()
+        shot_type: the shot name
+        errors:    the problems from biomechanics_engine.check_form()
 
     Returns:
         {
-            "shot_type": str,
-            "form_cues": [str],          # prioritized, plain-language cues
-            "drills":    [drill_dict],   # targeted practice drills
-            "placement_tips": [str],     # shot placement guidance
-            "error_count": int,
+            "shot_type": name,
+            "form_cues": tips, worst problem first,
+            "drills":    up to 3 drills,
+            "placement_tips": where to hit,
+            "resource":  one video or article,
+            "error_count": how many problems,
         }
     """
-    # Sort errors: high severity first
+    # worst problems first
     severity_order = {"high": 0, "medium": 1, "low": 2}
     sorted_errors = sorted(errors, key=lambda e: severity_order.get(e["severity"], 3))
 
     form_cues = [e["message"] for e in sorted_errors]
 
-    # Pick drills for the top 3 errors (avoid overwhelming the user)
+    # only drills for the top 3 problems, so it's not too much at once
     drills = []
     seen_drills = set()
     for err in sorted_errors[:3]:

@@ -1,24 +1,25 @@
 """
 feature_engineering.py
-Computes joint angles, velocities, and distances from raw keypoints.
-These are the numerical features fed into the classifier and biomechanics engine.
+Turns body points into useful measurements: joint angles, distances,
+heights and speeds. The model and the form checker both use these numbers.
 """
 import numpy as np
 
 
 # ---------------------------------------------------------------------------
-# Geometry helpers
+# Small math helpers
 # ---------------------------------------------------------------------------
 
 def _vec(a: dict, b: dict) -> np.ndarray:
-    """2D vector from point a to point b (using x, y only)."""
+    """Arrow from point a to point b (only x and y, ignores depth)."""
     return np.array([b["x"] - a["x"], b["y"] - a["y"]])
 
 
 def joint_angle(a: dict, vertex: dict, c: dict) -> float:
     """
-    Angle in degrees at `vertex` in the triangle a-vertex-c.
-    Uses the dot-product formula; safe against zero-length vectors.
+    Angle in degrees at the middle point.
+    Example: shoulder, elbow, wrist gives the elbow bend (180 = straight arm).
+    The tiny 1e-8 stops a divide by zero if two points land on top of each other.
     """
     v1 = _vec(vertex, a)
     v2 = _vec(vertex, c)
@@ -53,13 +54,13 @@ def mirror_keypoints(keypoints: dict | None) -> dict | None:
 
 def compute_frame_features(keypoints: dict) -> dict:
     """
-    Compute biomechanically relevant features from a single frame's keypoints.
+    Get all the measurements for one frame.
 
     Args:
-        keypoints: Output of pose_extraction — {landmark_name: {x,y,z,visibility}}
+        keypoints: body points from pose_extraction, {joint_name: {x, y, z, visibility}}
 
     Returns:
-        Flat dict of float feature values. Empty dict if keypoints is None.
+        {measurement_name: number}. Empty if no body was found in the frame.
     """
     if keypoints is None:
         return {}
@@ -93,7 +94,8 @@ def compute_frame_features(keypoints: dict) -> dict:
     except KeyError:
         pass
 
-    # --- Distances (normalized to torso length for scale-invariance) ---
+    # --- Distances ---
+    # divided by torso length so it doesnt matter how close you are to the camera
     try:
         torso_len = np.linalg.norm(_vec(kp["left_shoulder"], kp["left_hip"])) + 1e-8
         features["wrist_to_hip_right"] = (
@@ -108,7 +110,7 @@ def compute_frame_features(keypoints: dict) -> dict:
     except KeyError:
         pass
 
-    # --- Absolute positions (useful for contact-point detection) ---
+    # --- Heights ---
     try:
         # y=0 is top of frame, y=1 is bottom; lower y = higher position
         features["wrist_height_right"] = kp["right_wrist"]["y"]
@@ -117,7 +119,9 @@ def compute_frame_features(keypoints: dict) -> dict:
     except KeyError:
         pass
 
-    # --- Shoulder rotation proxy (horizontal diff between shoulders) ---
+    # --- Body turn ---
+    # rough guess at how turned you are: how far apart the shoulders (and hips)
+    # look left to right. positive vs negative tells which way you're turned
     try:
         features["shoulder_rotation"] = kp["right_shoulder"]["x"] - kp["left_shoulder"]["x"]
         features["hip_rotation"]      = kp["right_hip"]["x"]      - kp["left_hip"]["x"]
@@ -128,20 +132,21 @@ def compute_frame_features(keypoints: dict) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Velocity features (requires two consecutive frames)
+# Speeds (needs two frames in a row)
 # ---------------------------------------------------------------------------
 
 def compute_velocity(kp_prev: dict, kp_curr: dict, dt: float = 1 / 30) -> dict:
     """
-    Estimate joint velocities (normalized units/sec) between two frames.
+    How fast some joints moved between the last frame and this one.
+    Units are "screen widths per second", not real meters.
 
     Args:
-        kp_prev: Keypoints from frame t-1.
-        kp_curr: Keypoints from frame t.
-        dt: Time between frames in seconds.
+        kp_prev: body points from the frame before
+        kp_curr: body points from this frame
+        dt: seconds between the two frames
 
     Returns:
-        Dict of {joint_velocity: float} for key joints.
+        speed plus left/right (vx) and up/down (vy) speed for each joint
     """
     velocities = {}
     joints = ["right_wrist", "left_wrist", "right_elbow", "right_shoulder"]
@@ -158,18 +163,18 @@ def compute_velocity(kp_prev: dict, kp_curr: dict, dt: float = 1 / 30) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Sequence-level feature extraction
+# Do it for a whole video
 # ---------------------------------------------------------------------------
 
 def extract_feature_sequence(keypoint_records: list[dict]) -> list[dict]:
     """
-    Build a feature vector for each frame in a session.
+    Get measurements + speeds for every frame.
 
     Args:
-        keypoint_records: Output of pose_extraction.process_frame_directory()
+        keypoint_records: the list from pose_extraction.process_frame_directory()
 
     Returns:
-        List of dicts: {frame_idx, frame_features} including velocity features.
+        [{frame_idx, features}, ...] one per frame
     """
     feature_sequence = []
 

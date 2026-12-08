@@ -1,6 +1,7 @@
 """
 pose_extraction.py
-Extracts 33-point body keypoints from frames using MediaPipe Pose.
+Finds the body in each picture using MediaPipe.
+MediaPipe finds 33 points, we only keep the 13 that matter for tennis.
 """
 import json
 import os
@@ -12,7 +13,7 @@ from pathlib import Path
 
 mp_pose = mp.solutions.pose
 
-# Key joints relevant to tennis biomechanics (subset of MediaPipe's 33)
+# MediaPipe point number -> name. These are the ones we keep.
 LANDMARK_NAMES = {
     0:  "nose",
     11: "left_shoulder",  12: "right_shoulder",
@@ -26,13 +27,14 @@ LANDMARK_NAMES = {
 
 def extract_keypoints_from_frame(frame: np.ndarray, pose) -> dict | None:
     """
-    Run MediaPipe Pose on a single BGR frame.
+    Find the body points in one picture.
 
     Returns:
-        Dict of landmark_name -> {x, y, z, visibility}, or None if no pose detected.
-        Coordinates are normalized 0-1 relative to frame dimensions.
+        {joint_name: {x, y, z, visibility}} or None if no person was found.
+        x and y go from 0 to 1 across the picture (0,0 is the top left corner).
+        visibility is how sure MediaPipe is that it can see that joint.
     """
-    rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+    rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)  # OpenCV loads colors as BGR, MediaPipe wants RGB
     result = pose.process(rgb)
 
     if not result.pose_landmarks:
@@ -52,10 +54,10 @@ def extract_keypoints_from_frame(frame: np.ndarray, pose) -> dict | None:
 
 def process_frame_directory(frames_dir: str, output_dir: str) -> list[dict]:
     """
-    Extract keypoints for all frames in a directory.
+    Find the body points in every picture in a folder.
 
-    Saves results to output_dir/keypoints.json and returns the list.
-    Frames with no detectable pose will have keypoints=None in the output.
+    Saves everything to output_dir/keypoints.json and also returns it.
+    If no person was found in a picture, its keypoints are None.
     """
     Path(output_dir).mkdir(parents=True, exist_ok=True)
     frame_files = sorted(Path(frames_dir).glob("*.jpg"))

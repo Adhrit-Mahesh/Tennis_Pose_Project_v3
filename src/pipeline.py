@@ -1,8 +1,8 @@
 """
 pipeline.py
-Orchestrates the full tennis analysis pipeline:
-  Video → Frames → Keypoints → Features → Segmentation
-       → Shot Classification → Biomechanics Check → Feedback
+Runs every step in order, start to finish:
+  video -> pictures -> body points -> measurements -> swing phases
+        -> which shot -> form check -> feedback
 """
 import json
 import os
@@ -25,18 +25,19 @@ def analyze_video(
     sample_fps: int = 30,
 ) -> dict:
     """
-    Full pipeline: video file → structured coaching feedback.
+    Take one video and return coaching feedback.
 
     Args:
-        video_path:  Path to the user's uploaded video.
-        session_id:  Unique ID for this session (used for output dirs).
-        model_path:  Optional path to a trained TF SavedModel.
-                     If None, falls back to heuristic classifier.
-        hand:        Dominant hand ("right" or "left").
-        sample_fps:  Frame extraction rate.
+        video_path:  the video to look at
+        session_id:  name for this run, results go in data/user_sessions/<session_id>
+        model_path:  path to model.pkl. leave empty to use models/shot_classifier
+                     (if no model is found it uses the simple rules instead)
+        hand:        "right" or "left" handed player
+        sample_fps:  how many pictures to grab per second of video
 
     Returns:
-        Full analysis dict including metadata, shot type, errors, and feedback.
+        dict with the video info, shot type, form errors and feedback.
+        also saved as analysis.json in the session folder
     """
     base_dir = Path("data/user_sessions") / session_id
     frames_dir   = str(base_dir / "frames")
@@ -46,7 +47,8 @@ def analyze_video(
     print(f"[1/6] Reading video metadata...")
     metadata = get_video_metadata(video_path)
 
-    # --- Stage 1.5: Slow down video if needed ---
+    # --- Stage 1.5: Slow down normal speed phone videos ---
+    # TODO: this repeats frames, it doesnt add new ones. see notes about using real slow mo instead
     if metadata["fps"] >= 50:
         print(f"[~] Video is already {metadata['fps']:.0f}fps, skipping slowdown.")
     else:
@@ -81,7 +83,7 @@ def analyze_video(
     print(f"[5/6] Segmenting swing phases...")
     labeled_frames = label_frames(feature_sequence, hand="right")  # lefties were mirrored above
 
-# --- Stage 6: Shot classification ---
+    # --- Stage 6: Shot classification ---
     print(f"[6/6] Classifying shot type...")
     model_dir  = Path(model_path).parent if model_path else Path("models/shot_classifier")
     model_pkl  = str(model_dir / "model.pkl")
@@ -98,7 +100,8 @@ def analyze_video(
     else:
         shot_type = classify_shot_heuristic(labeled_frames)
         classification = {"shot": shot_type, "confidence": None, "method": "heuristic"}
-    # --- Biomechanics check ---
+
+    # --- Form check against the rules in biomechanics_engine ---
     errors = check_form(shot_type, labeled_frames)
 
     # --- Feedback generation ---

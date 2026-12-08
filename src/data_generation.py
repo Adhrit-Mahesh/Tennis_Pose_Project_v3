@@ -1,13 +1,14 @@
 """
 data_generation.py
-Turns long slo-mo shot videos into labeled training samples.
+Makes training data for the model out of long slow mo videos
+(like a 14 min video of only forehands).
 
-Workflow:
-  1. Run pose extraction + feature engineering on the full video
-  2. Watch wrist speed signal to detect individual swing boundaries
-  3. Clip each swing out as a labeled feature sequence
-  4. Aggregate into a fixed-length feature vector
-  5. Save as JSON to data/features/ for model training
+Steps:
+  1. find the body and get measurements for every frame of the video
+  2. use wrist speed to find where each swing starts and ends
+  3. cut out each swing
+  4. squash each swing into one list of numbers
+  5. save each one as a .json in data/features/ (train_model.py reads these)
 
 Usage:
   from src.data_generation import build_dataset
@@ -31,19 +32,17 @@ from src.segmentation import label_frames
 from src.shot_classification import aggregate_sequence_features, SHOT_LABELS
 
 
-# ---------------------------------------------------------------------------
-# Shot label → integer index (must match SHOT_LABELS order)
-# ---------------------------------------------------------------------------
+# shot name -> number, same order as SHOT_LABELS
 
 LABEL_MAP = {label: idx for idx, label in enumerate(SHOT_LABELS)}
 
 
 # ---------------------------------------------------------------------------
-# Swing detection via wrist velocity signal
+# Finding swings using wrist speed
 # ---------------------------------------------------------------------------
 
 def _smooth(signal: list[float], window: int = 5) -> list[float]:
-    """Simple moving average to reduce noise in velocity signal."""
+    """Average each value with its neighbors to smooth out jumpy numbers."""
     out = []
     for i in range(len(signal)):
         start = max(0, i - window // 2)
@@ -60,20 +59,20 @@ def detect_swing_boundaries(
     min_gap_frames: int = 10,
 ) -> list[tuple[int, int]]:
     """
-    Detect start and end frame indices of individual swings in a long sequence.
+    Find where each swing starts and ends in a long video.
 
-    Uses wrist speed: a swing is a contiguous region where speed stays above
-    a dynamic threshold (based on the distribution of speeds in the video).
+    A swing = a stretch where the wrist is moving faster than usual for this video.
+    "Faster than usual" means faster than threshold_percentile % of all frames.
 
     Args:
-        feature_sequence: Output of extract_feature_sequence()
-        speed_key:         Which velocity feature to watch
-        threshold_percentile: Frames above this percentile of speed = active swing
-        min_swing_frames:  Minimum frames to count as a real swing (filters twitches)
-        min_gap_frames:    Minimum quiet frames between two swings
+        feature_sequence:     the list from extract_feature_sequence()
+        speed_key:            which speed to watch
+        threshold_percentile: 60 means "faster than 60% of frames counts as swinging"
+        min_swing_frames:     shorter than this = just a twitch, ignore it
+        min_gap_frames:       need this many slow frames in a row to end a swing
 
     Returns:
-        List of (start_frame_idx, end_frame_idx) tuples
+        [(start, end), ...] list positions for each swing
     """
     # Extract speed signal
     speeds = [
@@ -86,10 +85,10 @@ def detect_swing_boundaries(
         print("  WARNING: No wrist speed signal found. Check pose detection quality.")
         return []
 
-    # Dynamic threshold based on the video's own speed distribution
+    # the cutoff is based on this video's own speeds, so it works for fast and slow videos
     threshold = float(np.percentile(speeds, threshold_percentile))
 
-    # Find contiguous active regions
+    # walk through frame by frame and track when we go in and out of a swing
     active = [s > threshold for s in speeds]
     boundaries = []
     in_swing = False
@@ -103,7 +102,7 @@ def detect_swing_boundaries(
             quiet_count = 0
         elif not is_active and in_swing:
             quiet_count += 1
-            # Allow brief quiet gaps (follow-through deceleration)
+            # a few slow frames are ok (arm slows down in the follow through)
             if quiet_count >= min_gap_frames:
                 end = i - quiet_count
                 if (end - start) >= min_swing_frames:
@@ -113,7 +112,7 @@ def detect_swing_boundaries(
         elif is_active and in_swing:
             quiet_count = 0
 
-    # Catch swing still active at end of video
+    # video ended in the middle of a swing
     if in_swing:
         end = len(speeds) - 1
         if (end - start) >= min_swing_frames:
@@ -123,7 +122,7 @@ def detect_swing_boundaries(
 
 
 # ---------------------------------------------------------------------------
-# Extract one training sample from a swing segment
+# Turn one swing into one training example
 # ---------------------------------------------------------------------------
 
 def extract_sample(
@@ -134,16 +133,16 @@ def extract_sample(
     hand: str = "right",
 ) -> dict | None:
     """
-    Extract a single labeled training sample from a swing segment.
+    Turn one swing into one training example.
 
     Returns:
-        {"feature_vector": [...], "label": int, "label_name": str,
-         "frame_range": [start, end], "n_frames": int}
-        or None if the segment is too short or has no valid features.
+        {"feature_vector": [...], "label": number, "label_name": name,
+         "frame_range": [start, end], "n_frames": count}
+        or None if the swing is too short or no body was found in it
     """
     segment = feature_sequence[start:end + 1]
 
-    # Filter out frames with no features (pose not detected)
+    # skip frames where no body was found
     valid = [f for f in segment if f["features"]]
     if len(valid) < 5:
         return None
@@ -151,7 +150,7 @@ def extract_sample(
     labeled = label_frames(valid, hand=hand)
     feature_vector = aggregate_sequence_features(labeled)
 
-    # Skip samples that are all zeros (pose never detected)
+    # all zeros means nothing useful was measured, skip it
     if np.all(feature_vector == 0):
         return None
 
@@ -169,7 +168,7 @@ def extract_sample(
 
 
 # ---------------------------------------------------------------------------
-# Main entry point
+# Main function: video in, training examples out
 # ---------------------------------------------------------------------------
 
 def build_dataset(
@@ -184,28 +183,28 @@ def build_dataset(
     session_id: str | None = None,
 ) -> list[dict]:
     """
-    Full pipeline: long slo-mo video → labeled training samples saved to disk.
+    Turn one long video of a single shot type into training examples.
 
     Args:
-        video_path:   Path to the input video (e.g. 14-min forehand clip)
-        shot_label:   One of SHOT_LABELS (e.g. "forehand_groundstroke")
-        output_dir:   Where to save the .json training samples
-        sample_fps:   Frame extraction rate (match your video's fps)
-        hand:         Dominant hand ("right" or "left")
-        threshold_percentile: Sensitivity for swing detection (lower = more sensitive)
-        min_swing_frames: Minimum frames per detected swing
-        min_gap_frames:   Minimum quiet frames between swings
-        session_id:   Optional ID for temp frame/keypoint storage
+        video_path:   the video (ex. a long clip of only forehands)
+        shot_label:   what shot is in the video, ex. "forehand_groundstroke"
+        output_dir:   where to save the .json files
+        sample_fps:   pictures per second to grab (match the video's fps)
+        hand:         "right" or "left"
+        threshold_percentile: lower = finds more swings (but more false ones)
+        min_swing_frames: see detect_swing_boundaries
+        min_gap_frames:   see detect_swing_boundaries
+        session_id:   folder name for the frames/keypoints. defaults to the video name
 
     Returns:
-        List of saved sample dicts
+        list of the examples that got saved
     """
     if shot_label not in LABEL_MAP:
         raise ValueError(f"Unknown shot_label: '{shot_label}'. Valid: {list(LABEL_MAP.keys())}")
 
     Path(output_dir).mkdir(parents=True, exist_ok=True)
 
-    # Use video filename as session ID if not provided
+    # no name given, use the video's file name
     if session_id is None:
         session_id = Path(video_path).stem
 
@@ -284,7 +283,7 @@ def build_dataset(
 
 
 # ---------------------------------------------------------------------------
-# Batch processing — run multiple videos at once
+# Do a bunch of videos at once
 # ---------------------------------------------------------------------------
 
 def batch_build_dataset(
@@ -293,15 +292,15 @@ def batch_build_dataset(
     **kwargs,
 ) -> dict:
     """
-    Process multiple videos in one call.
+    Run build_dataset on several videos.
 
     Args:
-        video_label_pairs: List of (video_path, shot_label) tuples
-        output_dir:        Where to save all samples
-        **kwargs:          Passed through to build_dataset()
+        video_label_pairs: [(video_path, shot_label), ...]
+        output_dir:        where to save everything
+        **kwargs:          any extra settings get passed to build_dataset()
 
     Returns:
-        Summary dict: {shot_label: sample_count}
+        {shot_label: how many examples were saved}
 
     Example:
         batch_build_dataset([

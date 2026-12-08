@@ -1,16 +1,17 @@
 """
 biomechanics_engine.py
-Rule-based tennis biomechanics checker.
+Checks your form against a list of rules.
 
-Encodes known correct form ranges for each shot type and returns
-a list of detected errors with severity and explanation.
+Each rule says "during this phase, this measurement should be between X and Y".
+Anything outside the range gets reported as an error with a tip on how to fix it.
 """
 import numpy as np
 
 # ---------------------------------------------------------------------------
-# Ideal angle ranges per shot type and phase
-# Sources: ATP coaching guidelines, sports science literature
-# (widen these ranges as you collect more data)
+# The rules: shot -> phase -> measurement: (lowest ok, highest ok, tip)
+# Angles are in degrees. Heights go 0 (top of video) to 1 (bottom).
+# These are starting guesses from coaching material, adjust them once
+# there's real footage to compare against.
 # ---------------------------------------------------------------------------
 
 FORM_RULES = {
@@ -54,14 +55,15 @@ FORM_RULES = {
 
 def check_form(shot_type: str, labeled_frames: list[dict]) -> list[dict]:
     """
-    Compare frame features against FORM_RULES for the given shot type.
+    Check one swing against the rules for its shot type.
 
     Args:
-        shot_type: One of the SHOT_LABELS strings.
-        labeled_frames: Output of segmentation.label_frames()
+        shot_type: the shot name, like "forehand_groundstroke"
+        labeled_frames: frames with a phase name on each (from segmentation.label_frames)
 
     Returns:
-        List of error dicts: {phase, feature, value, expected_range, message, severity}
+        a list of problems found, each one has:
+        phase, feature, value, expected_range, message, severity (low/medium/high)
     """
     errors = []
     rules = FORM_RULES.get(shot_type, {})
@@ -71,7 +73,7 @@ def check_form(shot_type: str, labeled_frames: list[dict]) -> list[dict]:
         if not phase_frames:
             continue
 
-        # Average features across the phase for a stable reading
+        # average each measurement over the whole phase so one shaky frame doesnt matter
         avg_features: dict = {}
         for rec in phase_frames:
             for k, v in rec["features"].items():

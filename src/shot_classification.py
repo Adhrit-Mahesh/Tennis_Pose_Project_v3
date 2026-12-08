@@ -1,22 +1,23 @@
 """
 shot_classification.py
-Loads a trained TensorFlow model and classifies shot type from feature vectors.
+Figures out which shot was hit (forehand, backhand, serve...).
 
-Shot classes:
-  0 — forehand_groundstroke
-  1 — backhand_groundstroke
-  2 — serve
-  3 — forehand_volley
-  4 — backhand_volley
-  5 — overhead
+Uses the RandomForest model saved by train_model.py.
+Only forehand, backhand and serve have training data right now.
+The other three labels are placeholders for later.
 
-Training happens in notebooks/model_training.ipynb.
-This module handles inference only.
+Shot numbers:
+  0 = forehand_groundstroke
+  1 = backhand_groundstroke
+  2 = serve
+  3 = forehand_volley   (no data yet)
+  4 = backhand_volley   (no data yet)
+  5 = overhead          (no data yet)
 """
 import numpy as np
 
-# Feature order must match the training pipeline exactly.
-# Update this list as feature_engineering.py evolves.
+# The model expects numbers in exactly this order.
+# If you add or remove one here, you have to regenerate data and retrain.
 FEATURE_ORDER = [
     "elbow_angle_right",
     "elbow_angle_left",
@@ -48,7 +49,7 @@ SHOT_LABELS = [
 
 
 def features_to_vector(feature_dict: dict) -> np.ndarray:
-    """Convert a feature dict to a fixed-length numpy vector."""
+    """Turn one frame's features into a list of numbers in FEATURE_ORDER. Missing ones become 0."""
     return np.array(
         [feature_dict.get(k, 0.0) for k in FEATURE_ORDER],
         dtype=np.float32,
@@ -57,10 +58,11 @@ def features_to_vector(feature_dict: dict) -> np.ndarray:
 
 def aggregate_sequence_features(labeled_frames: list[dict]) -> np.ndarray:
     """
-    Reduce a full swing's frame-level features to a single vector
-    by averaging features within each phase and concatenating.
+    Squash a whole swing into one list of numbers for the model.
 
-    This gives the model both temporal structure and a fixed input size.
+    For each phase (backswing, loading, contact, follow through) we take the
+    average of every feature, then stick the 4 averages end to end.
+    So every swing ends up the same length no matter how many frames it had.
     """
     phases = ["backswing", "loading", "contact", "follow_through"]
     phase_vecs = []
@@ -77,7 +79,7 @@ def aggregate_sequence_features(labeled_frames: list[dict]) -> np.ndarray:
 
 
 class ShotClassifier:
-    """Wraps the trained RandomForest model for inference."""
+    """Loads the saved model + scaler and uses them to guess the shot."""
 
     def __init__(self, model_path: str, scaler_path: str):
         import pickle
@@ -88,11 +90,13 @@ class ShotClassifier:
 
     def predict(self, feature_vector: np.ndarray) -> dict:
         """
+        Guess the shot for one swing.
+
         Args:
-            feature_vector: 1D numpy array from aggregate_sequence_features()
+            feature_vector: the list of numbers from aggregate_sequence_features()
 
         Returns:
-            {"shot": str, "confidence": float, "probabilities": dict}
+            {"shot": name, "confidence": 0 to 1, "probabilities": chance for each shot}
         """
         x = self.scaler.transform(feature_vector[np.newaxis, :])
         probs = self.model.predict_proba(x)[0]
@@ -108,14 +112,13 @@ class ShotClassifier:
         }
 
 # ---------------------------------------------------------------------------
-# Convenience: classify without loading a model (rule-based fallback)
-# Useful during development before the model is trained.
+# Backup plan: guess the shot with simple rules if there's no saved model
 # ---------------------------------------------------------------------------
 
 def classify_shot_heuristic(labeled_frames: list[dict]) -> str:
     """
-    Rule-based shot classification from swing features.
-    Returns one of the SHOT_LABELS strings.
+    Guess the shot using a few if-statements instead of the model.
+    Much less accurate. Only used when models/shot_classifier is missing.
     """
     contact_frames = [f for f in labeled_frames if f.get("phase") == "contact"]
     if not contact_frames:

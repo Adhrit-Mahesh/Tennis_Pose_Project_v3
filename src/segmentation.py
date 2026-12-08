@@ -1,27 +1,20 @@
 """
 segmentation.py
-Detects and labels swing phases within a sequence of frames.
+Splits one swing into parts (phases) so we can check each part separately.
 
-Phases for groundstrokes (forehand / backhand):
-  1. ready       — neutral ready position
-  2. backswing   — racket taken back
-  3. loading     — weight transfer, coil
-  4. contact     — approximate ball-strike frame
-  5. follow_through — arm continues past contact
+The phases we actually label right now:
+  backswing      = racket going back
+  loading        = the part right before contact (knees bent, body coiled)
+  contact        = when the racket hits the ball
+  follow_through = everything after contact
 
-For serve:
-  1. ready
-  2. trophy      — arm up, ball toss
-  3. loading     — knee bend, shoulder drop
-  4. contact     — highest wrist point
-  5. follow_through
+("ready" and the serve "trophy" position are not detected yet.)
 """
 import numpy as np
 
 
 # ---------------------------------------------------------------------------
-# Heuristic phase detector (rule-based, no model required)
-# Used before the shot classifier is trained.
+# Simple rules for finding the phases (no machine learning here)
 # ---------------------------------------------------------------------------
 
 def detect_contact_frame(feature_sequence: list[dict], hand: str = "right") -> int:
@@ -58,10 +51,14 @@ def detect_contact_frame(feature_sequence: list[dict], hand: str = "right") -> i
 
 def segment_swing(feature_sequence: list[dict], hand: str = "right") -> dict:
     """
-    Divide a feature sequence into swing phases.
+    Find where each phase starts and ends.
 
-    Returns a dict of phase_name -> (start_frame, end_frame).
-    This is a simple heuristic split; replace with a trained classifier later.
+    Finds contact first, then calls the 25% of frames before it "loading",
+    everything before that "backswing", and everything after "follow_through".
+    Rough, but good enough for now.
+
+    Returns:
+        {phase_name: (start_position, end_position)}
     """
     n = len(feature_sequence)
     if n == 0:
@@ -69,7 +66,7 @@ def segment_swing(feature_sequence: list[dict], hand: str = "right") -> dict:
 
     contact = detect_contact_frame(feature_sequence, hand)
 
-    # Rough proportional split when we don't yet have a trained segmenter
+    # rough split based on where contact is
     backswing_start  = 0
     loading_start    = max(0, contact - int(n * 0.25))
     contact_end      = min(n - 1, contact + 2)
@@ -86,19 +83,17 @@ def segment_swing(feature_sequence: list[dict], hand: str = "right") -> dict:
 
 def label_frames(feature_sequence: list[dict], hand: str = "right") -> list[dict]:
     """
-    Attach a phase label to every frame record.
-
-    Returns:
-        feature_sequence with an added "phase" key per record.
+    Add a "phase" name to every frame.
+    Frames that dont land in any phase get "unknown".
     """
     phases = segment_swing(feature_sequence, hand)
-    labeled = [dict(rec) for rec in feature_sequence]  # shallow copy
+    labeled = [dict(rec) for rec in feature_sequence]  # copy so we dont change the original list
 
     for phase, (start, end) in phases.items():
         for rec in labeled[start:end + 1]:
             rec["phase"] = phase
 
-    # Fill any unlabeled frames
+    # anything left over gets "unknown"
     for rec in labeled:
         rec.setdefault("phase", "unknown")
 

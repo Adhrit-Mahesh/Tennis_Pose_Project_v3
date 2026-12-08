@@ -1,6 +1,6 @@
 """
 video_processing.py
-Handles video ingestion and frame extraction.
+Loads videos and cuts them into still pictures (frames).
 """
 import cv2
 import os
@@ -14,17 +14,18 @@ def slow_down_video(
     slowdown_factor: float = 4.0,
 ) -> str:
     """
-    Slow down a video by the given factor using ffmpeg.
-    A factor of 4.0 turns a 30fps video into the equivalent
-    of 120fps slow motion.
+    Make a slowed down copy of a video with ffmpeg.
+
+    Heads up: this just stretches the video. It doesnt create new in-between
+    frames, so it is NOT the same as filming in real slow mo.
 
     Args:
-        video_path:      Path to input video
-        output_path:     Where to save the slowed video
-        slowdown_factor: How much to slow it down (2.0 = half speed, 4.0 = quarter speed)
+        video_path:      the video to slow down
+        output_path:     where to save the slow copy
+        slowdown_factor: 2.0 = half speed, 4.0 = quarter speed
 
     Returns:
-        Path to the slowed video
+        path to the slow copy
     """
 
     Path(output_path).parent.mkdir(parents=True, exist_ok=True)
@@ -43,15 +44,15 @@ def slow_down_video(
 
 def extract_frames(video_path: str, output_dir: str, fps: int = 30) -> list[str]:
     """
-    Extract frames from a video at a given FPS.
+    Save pictures from a video as .jpg files.
 
     Args:
-        video_path: Path to input video file.
-        output_dir: Directory to save extracted frames.
-        fps: Frames per second to sample.
+        video_path: the video
+        output_dir: folder to put the pictures in
+        fps: how many pictures to keep per second of video
 
     Returns:
-        List of saved frame file paths.
+        list of the saved picture file paths
     """
     Path(output_dir).mkdir(parents=True, exist_ok=True)
     cap = cv2.VideoCapture(video_path)
@@ -81,7 +82,7 @@ def extract_frames(video_path: str, output_dir: str, fps: int = 30) -> list[str]
 
 
 def get_video_metadata(video_path: str) -> dict:
-    """Return basic metadata about a video file."""
+    """Get the basic info about a video: fps, number of frames, size, length in seconds."""
     cap = cv2.VideoCapture(video_path)
     meta = {
         "fps": cap.get(cv2.CAP_PROP_FPS),
