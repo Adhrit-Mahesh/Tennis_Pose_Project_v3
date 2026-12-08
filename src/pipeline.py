@@ -10,7 +10,7 @@ from pathlib import Path
 
 from src.video_processing     import extract_frames, get_video_metadata
 from src.pose_extraction      import process_frame_directory
-from src.feature_engineering  import extract_feature_sequence
+from src.feature_engineering  import extract_feature_sequence, mirror_keypoints
 from src.segmentation         import label_frames
 from src.shot_classification  import classify_shot_heuristic, ShotClassifier
 from src.biomechanics_engine  import check_form
@@ -66,6 +66,11 @@ def analyze_video(
 
     # --- Stage 4: Feature engineering ---
     print(f"[4/6] Computing biomechanical features...")
+    if hand == "left":
+        # mirror lefties so everything after this can treat them as righties
+        keypoint_records = [
+            {**r, "keypoints": mirror_keypoints(r["keypoints"])} for r in keypoint_records
+        ]
     feature_sequence = extract_feature_sequence(keypoint_records)
     # drop frames where no body was found, same as data_generation does for training
     feature_sequence = [f for f in feature_sequence if f["features"]]
@@ -74,7 +79,7 @@ def analyze_video(
 
     # --- Stage 5: Segmentation ---
     print(f"[5/6] Segmenting swing phases...")
-    labeled_frames = label_frames(feature_sequence, hand=hand)
+    labeled_frames = label_frames(feature_sequence, hand="right")  # lefties were mirrored above
 
 # --- Stage 6: Shot classification ---
     print(f"[6/6] Classifying shot type...")
@@ -88,6 +93,8 @@ def analyze_video(
         feature_vec = aggregate_sequence_features(labeled_frames)
         classification = classifier.predict(feature_vec)
         shot_type = classification["shot"]
+        # if the model isnt sure, say so instead of acting confident
+        classification["low_confidence"] = classification["confidence"] < 0.6
     else:
         shot_type = classify_shot_heuristic(labeled_frames)
         classification = {"shot": shot_type, "confidence": None, "method": "heuristic"}
@@ -96,6 +103,16 @@ def analyze_video(
 
     # --- Feedback generation ---
     feedback = generate_feedback(shot_type, errors)
+    pose_found = len(feature_sequence)
+    if classification.get("low_confidence"):
+        feedback["warning"] = (
+            "Not sure what shot this is. Try filming from the side with your whole body in frame."
+        )
+    elif pose_found < 0.5 * len(frame_paths):
+        feedback["warning"] = (
+            "Your body was only found in some frames, so feedback may be off. "
+            "Try better lighting or stand further from the camera."
+        )
 
     # --- Assemble output ---
     result = {

@@ -27,6 +27,26 @@ def joint_angle(a: dict, vertex: dict, c: dict) -> float:
     return float(np.degrees(np.arccos(np.clip(cos_a, -1.0, 1.0))))
 
 
+def mirror_keypoints(keypoints: dict | None) -> dict | None:
+    """
+    Flip a frame left-to-right and swap left/right joint names.
+    Lets a lefty's swing look like a righty's, so the model (trained on
+    righties) and all the "_right" form rules work for left handed players too.
+    """
+    if keypoints is None:
+        return None
+    mirrored = {}
+    for name, p in keypoints.items():
+        if name.startswith("left_"):
+            new_name = "right_" + name[len("left_"):]
+        elif name.startswith("right_"):
+            new_name = "left_" + name[len("right_"):]
+        else:
+            new_name = name
+        mirrored[new_name] = {**p, "x": 1.0 - p["x"]}
+    return mirrored
+
+
 # ---------------------------------------------------------------------------
 # Per-frame features
 # ---------------------------------------------------------------------------
