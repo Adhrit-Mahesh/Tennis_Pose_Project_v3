@@ -5,6 +5,7 @@ Rule-based tennis biomechanics checker.
 Encodes known correct form ranges for each shot type and returns
 a list of detected errors with severity and explanation.
 """
+import numpy as np
 
 # ---------------------------------------------------------------------------
 # Ideal angle ranges per shot type and phase
@@ -71,7 +72,6 @@ def check_form(shot_type: str, labeled_frames: list[dict]) -> list[dict]:
             continue
 
         # Average features across the phase for a stable reading
-        import numpy as np
         avg_features: dict = {}
         for rec in phase_frames:
             for k, v in rec["features"].items():
@@ -84,8 +84,12 @@ def check_form(shot_type: str, labeled_frames: list[dict]) -> list[dict]:
             if value is None:
                 continue
             if not (lo <= value <= hi):
+                # how far outside the range, compared to how wide the range is.
+                # the old fixed 10/20 cutoffs only made sense for angles, so
+                # heights and rotation (0-1 numbers) were always "low"
                 deviation = max(lo - value, value - hi)
-                severity = "high" if deviation > 20 else "medium" if deviation > 10 else "low"
+                ratio = deviation / (hi - lo)
+                severity = "high" if ratio > 0.5 else "medium" if ratio > 0.25 else "low"
                 errors.append({
                     "phase":          phase,
                     "feature":        feature,
