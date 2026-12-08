@@ -97,11 +97,14 @@ class ShotClassifier:
         x = self.scaler.transform(feature_vector[np.newaxis, :])
         probs = self.model.predict_proba(x)[0]
         idx = int(np.argmax(probs))
+        # model.classes_ holds the real label number for each column.
+        # only 3 of the 6 shots are trained right now so column 2 isnt always label 2
+        labels = [SHOT_LABELS[int(c)] for c in self.model.classes_]
 
         return {
-            "shot": SHOT_LABELS[idx],
+            "shot": labels[idx],
             "confidence": float(probs[idx]),
-            "probabilities": {SHOT_LABELS[i]: float(p) for i, p in enumerate(probs)},
+            "probabilities": {labels[i]: float(p) for i, p in enumerate(probs)},
         }
 
 # ---------------------------------------------------------------------------

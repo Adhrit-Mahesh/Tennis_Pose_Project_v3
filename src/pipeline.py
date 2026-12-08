@@ -45,11 +45,10 @@ def analyze_video(
     # --- Stage 1: Video metadata ---
     print(f"[1/6] Reading video metadata...")
     metadata = get_video_metadata(video_path)
-    
+
     # --- Stage 1.5: Slow down video if needed ---
-    meta = get_video_metadata(video_path)
-    if meta["fps"] >= 50:
-        print(f"[~] Video is already {meta['fps']:.0f}fps — skipping slowdown.")
+    if metadata["fps"] >= 50:
+        print(f"[~] Video is already {metadata['fps']:.0f}fps, skipping slowdown.")
     else:
         print(f"[~] Normal speed video detected — slowing down 4x...")
         from src.video_processing import slow_down_video
@@ -68,6 +67,10 @@ def analyze_video(
     # --- Stage 4: Feature engineering ---
     print(f"[4/6] Computing biomechanical features...")
     feature_sequence = extract_feature_sequence(keypoint_records)
+    # drop frames where no body was found, same as data_generation does for training
+    feature_sequence = [f for f in feature_sequence if f["features"]]
+    if not feature_sequence:
+        raise ValueError("No body detected in this video. Try better lighting or framing.")
 
     # --- Stage 5: Segmentation ---
     print(f"[5/6] Segmenting swing phases...")
@@ -75,8 +78,9 @@ def analyze_video(
 
 # --- Stage 6: Shot classification ---
     print(f"[6/6] Classifying shot type...")
-    model_pkl  = "models/shot_classifier/model.pkl"
-    scaler_pkl = "models/shot_classifier/scaler.pkl"
+    model_dir  = Path(model_path).parent if model_path else Path("models/shot_classifier")
+    model_pkl  = str(model_dir / "model.pkl")
+    scaler_pkl = str(model_dir / "scaler.pkl")
 
     if os.path.exists(model_pkl) and os.path.exists(scaler_pkl):
         from src.shot_classification import aggregate_sequence_features
