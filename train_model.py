@@ -2,7 +2,8 @@ import json
 import os
 import numpy as np
 import pickle
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold
+from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import classification_report, confusion_matrix
@@ -22,6 +23,14 @@ for fname in os.listdir(features_dir):
 X = np.array(X, dtype=np.float32)
 y = np.array(y, dtype=np.int32)
 print(f"Dataset: {X.shape[0]} samples, {X.shape[1]} features, {len(set(y))} classes")
+
+# --- 5-fold cross validation (a more honest number than one split) ---
+cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+cv_scores = cross_val_score(
+    make_pipeline(StandardScaler(), RandomForestClassifier(n_estimators=200, random_state=42)),
+    X, y, cv=cv,
+)
+print(f"5-fold CV accuracy: {cv_scores.mean():.3f} +/- {cv_scores.std():.3f}")
 
 # --- Train/val split ---
 X_train, X_val, y_train, y_val = train_test_split(
