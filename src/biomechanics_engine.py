@@ -20,8 +20,8 @@ FORM_RULES = {
             "shoulder_rotation": (0.05, 1.0, "Rotate your shoulders fully on the backswing."),
         },
         "contact": {
-            "elbow_angle_right": (140, 175, "Arm should be nearly extended at contact — avoid a bent elbow."),
-            "wrist_height_right": (0.1, 0.6, "Contact point looks too low or too high — aim for waist-to-chest height."),
+            "elbow_angle_right": (140, 175, "Arm should be nearly extended at contact. Avoid a bent elbow."),
+            "wrist_height_right": (0.1, 0.6, "Contact point looks too low or too high. Aim for waist-to-chest height."),
             "shoulder_rotation":  (-0.5, 0.5, "Shoulders should be square to the net at contact."),
         },
         "follow_through": {
@@ -44,7 +44,7 @@ FORM_RULES = {
             "elbow_angle_right": (70, 110, "Keep the elbow at roughly 90° during the trophy position."),
         },
         "contact": {
-            "wrist_height_right": (0.0, 0.2, "Extend fully upward — contact should be at maximum reach."),
+            "wrist_height_right": (0.0, 0.2, "Extend fully upward. Contact should be at maximum reach."),
             "elbow_angle_right":  (155, 180, "Arm should be fully extended at serve contact."),
         },
     },
