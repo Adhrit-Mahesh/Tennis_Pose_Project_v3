@@ -1,19 +1,31 @@
-# Virtual environment
+# Python
 venv/
-
-# Python cache
+.venv/
 __pycache__/
 *.pyc
 *.pyo
+.ipynb_checkpoints/
 
-# Environment variables
+# Secrets (like an API key, if we add the AI chat)
 .env
 
-# VS Code settings
+# Editor and system junk
 .vscode/
-
-# Mac junk
 .DS_Store
+Thumbs.db
+desktop.ini
 
-# Raw extracted frame images -- regenerable via pipeline, too large for git (6GB+)
-data/user_sessions/*/frames/
+# PlatformIO build files
+.pio/
+
+# People's videos, results and history. Keep these off GitHub
+data/my_tests/
+data/sessions/
+data/players/
+*.mp4
+*.mov
+*.avi
+*.mkv
+
+# Hip sensor recordings (H001.CSV, H002.CSV, ...)
+H[0-9][0-9][0-9].[Cc][Ss][Vv]

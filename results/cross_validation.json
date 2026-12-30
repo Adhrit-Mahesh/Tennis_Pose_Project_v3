@@ -1,0 +1,66 @@
+{
+  "whole_swings_average": 0.9428284736713478,
+  "source=pro_full": {
+    "swings": 184,
+    "percent_right": 98.4,
+    "forehand": "63/64",
+    "backhand": "38/39",
+    "serve": "80/81"
+  },
+  "source=pro_pieces": {
+    "swings": 308,
+    "percent_right": 92.9,
+    "forehand": "96/102",
+    "backhand": "57/66",
+    "serve": "133/140"
+  },
+  "source=thetis": {
+    "swings": 220,
+    "percent_right": 90.9,
+    "forehand": "47/55",
+    "backhand": "100/110",
+    "serve": "53/55"
+  },
+  "angle=front": {
+    "swings": 239,
+    "percent_right": 91.6,
+    "forehand": "57/65",
+    "backhand": "101/111",
+    "serve": "61/63"
+  },
+  "angle=left": {
+    "swings": 58,
+    "percent_right": 100.0,
+    "forehand": "11/11",
+    "backhand": "16/16",
+    "serve": "31/31"
+  },
+  "angle=rear": {
+    "swings": 67,
+    "percent_right": 98.5,
+    "forehand": "19/19",
+    "backhand": "20/21",
+    "serve": "27/27"
+  },
+  "angle=right": {
+    "swings": 40,
+    "percent_right": 95.0,
+    "forehand": "23/24",
+    "backhand": "1/1",
+    "serve": "14/15"
+  },
+  "hand=left": {
+    "swings": 50,
+    "percent_right": 84.0,
+    "forehand": "12/14",
+    "backhand": "14/19",
+    "serve": "16/17"
+  },
+  "hand=right": {
+    "swings": 354,
+    "percent_right": 95.8,
+    "forehand": "98/105",
+    "backhand": "124/130",
+    "serve": "117/119"
+  }
+}
