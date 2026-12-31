@@ -29,3 +29,8 @@ data/players/
 
 # Hip sensor recordings (H001.CSV, H002.CSV, ...)
 H[0-9][0-9][0-9].[Cc][Ss][Vv]
+
+# Made by wearable_sync.py next to each video
+*.points.npz
+*_tap_start.jpg
+*_tap_end.jpg

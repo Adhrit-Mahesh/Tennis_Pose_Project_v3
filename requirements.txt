@@ -18,7 +18,7 @@ idna==3.18
 joblib==1.5.3
 kiwisolver==1.5.0
 matplotlib==3.10.9
-mediapipe==0.10.14
+mediapipe==0.10.18
 ml_dtypes==0.5.4
 narwhals==2.22.1
 numpy==1.26.4
