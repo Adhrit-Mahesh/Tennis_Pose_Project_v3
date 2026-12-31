@@ -11,11 +11,11 @@
 #define BYTES_EACH   12     // 3 accel + 3 gyro, 2 bytes each
 #define FIFO_SIZE    1024
 
-static void write_reg(uint8_t reg, uint8_t value) {
+static bool write_reg(uint8_t reg, uint8_t value) {
   Wire.beginTransmission(MPU_ADDR);
   Wire.write(reg);
   Wire.write(value);
-  Wire.endTransmission(true);
+  return Wire.endTransmission(true) == 0;
 }
 
 static uint8_t read_bytes(uint8_t reg, uint8_t *out, uint8_t n) {
@@ -29,7 +29,7 @@ static uint8_t read_bytes(uint8_t reg, uint8_t *out, uint8_t n) {
 
 bool imu_init() {
   Wire.begin();
-  Wire.setClock(400000);   // fast mode
+  Wire.setClock(100000);   // slow on purpose. it handles long, wiggly wires better
 
   write_reg(0x6B, 0x01);   // wake up, and use the gyro's clock (steadier)
   delay(100);
@@ -46,17 +46,17 @@ bool imu_init() {
   return ok && gyro == 0x18 && accel == 0x18;
 }
 
-void imu_start() {
-  write_reg(0x6A, 0x04);   // clear the FIFO
+bool imu_start() {
+  bool ok = write_reg(0x6A, 0x04);     // clear the FIFO
   delay(2);
-  write_reg(0x6A, 0x40);   // turn it on
+  return write_reg(0x6A, 0x40) && ok;  // turn it on
 }
 
 int imu_waiting() {
   uint8_t b[2];
-  if (read_bytes(0x72, b, 2) != 2) return 0;
+  if (read_bytes(0x72, b, 2) != 2) return IMU_LOST;
   uint16_t bytes = ((uint16_t)b[0] << 8) | b[1];
-  if (bytes > FIFO_SIZE - BYTES_EACH) return -1;   // full, so readings got overwritten
+  if (bytes > FIFO_SIZE - BYTES_EACH) return IMU_FULL;   // full, so readings got overwritten
   return bytes / BYTES_EACH;
 }
 

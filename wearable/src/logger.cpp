@@ -5,7 +5,7 @@
 #include <SD.h>
 
 #define CS_PIN        10
-#define SAVE_EVERY    400   // make sure it's really on the card every 2 seconds
+#define SAVE_EVERY    200   // make sure it's really on the card every second
 
 static File file;
 static unsigned int since_save = 0;
@@ -46,5 +46,4 @@ bool logger_write(unsigned long ms, const Sample &s) {
 
 void logger_close() {
   file.close();
-  Serial.println(F("Saved."));
 }

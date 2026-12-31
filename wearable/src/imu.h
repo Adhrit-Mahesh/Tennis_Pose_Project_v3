@@ -10,7 +10,10 @@ struct Sample {
 
 #define SAMPLE_MS 5  // one reading every 5 ms = 200 per second
 
+#define IMU_FULL  -1  // we were too slow and lost some readings
+#define IMU_LOST  -2  // the sensor isn't answering
+
 bool imu_init();            // false if the sensor isn't answering
-void imu_start();           // empty the sensor's memory and start fresh
-int  imu_waiting();         // how many readings are ready. -1 if we were too slow and lost some
+bool imu_start();           // empty the sensor's memory and start fresh. false if it didn't work
+int  imu_waiting();         // how many readings are ready, or one of the two above
 bool imu_next(Sample &s);   // get the oldest reading

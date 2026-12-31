@@ -36,7 +36,12 @@ def load(path):
         raise ValueError("This file is too short. Record at least a few swings after the 3 seconds of standing still.")
     # put everything on an even 200 per second, in case the card missed a moment
     t = np.arange(a[0, 0], a[-1, 0], 1000 / RATE)
+    holes = [(x, y) for x, y in zip(a[:-1, 0], a[1:, 0]) if y - x > 100]
     a = np.stack([np.interp(t, a[:, 0], a[:, i]) for i in range(1, 7)], 1)
+    # something came loose here. count it as no turning, so we don't make up a swing
+    for x, y in holes:
+        a[(t > x) & (t < y), 3:] = 0
+        print(f"Careful: nothing was recorded from {x / 1000:.1f}s to {y / 1000:.1f}s. Swings in there are missing.")
     return t / 1000, a[:, :3] / ACCEL_PER_G, a[:, 3:] / GYRO_PER_DPS
 
 
