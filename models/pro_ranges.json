@@ -1,32 +1,46 @@
 {
   "forehand": {
     "knee_bend": {
-      "low": 103.001,
-      "mid": 122.557,
-      "high": 142.956,
-      "noise": 5.594,
-      "pros": 53
+      "low": 102.825,
+      "mid": 122.539,
+      "high": 142.228,
+      "noise": 8.388,
+      "pros": 62
     },
     "hip_turn": {
-      "low": 35.25,
-      "mid": 54.787,
-      "high": 86.29,
-      "noise": 8.741,
-      "pros": 53
+      "low": 30.453,
+      "mid": 51.466,
+      "high": 84.655,
+      "noise": 10.746,
+      "pros": 62
     },
     "off_arm": {
-      "low": 0.825,
-      "mid": 1.032,
-      "high": 1.405,
-      "noise": 0.107,
-      "pros": 53
+      "low": 0.857,
+      "mid": 1.034,
+      "high": 1.375,
+      "noise": 0.112,
+      "pros": 62
+    },
+    "off_arm_back": {
+      "low": -0.101,
+      "mid": 0.5,
+      "high": 0.984,
+      "noise": 0.171,
+      "pros": 62
     },
     "shoulder_turn": {
-      "low": 59.581,
-      "mid": 77.65,
-      "high": 107.247,
-      "noise": 8.36,
-      "pros": 53
+      "low": 53.841,
+      "mid": 74.146,
+      "high": 106.595,
+      "noise": 10.17,
+      "pros": 62
+    },
+    "racket_back": {
+      "low": 0.718,
+      "mid": 1.137,
+      "high": 1.301,
+      "noise": 0.113,
+      "pros": 62
     },
     "contact_height": {
       "low": 0.13,
@@ -42,6 +56,13 @@
       "noise": 0.094,
       "pros": 64
     },
+    "turn_through": {
+      "low": 32.105,
+      "mid": 52.49,
+      "high": 85.945,
+      "noise": 12.285,
+      "pros": 57
+    },
     "finish_height": {
       "low": 0.893,
       "mid": 1.115,
@@ -52,76 +73,97 @@
   },
   "backhand": {
     "knee_bend": {
-      "low": 84.733,
+      "low": 84.804,
       "mid": 112.886,
-      "high": 131.793,
-      "noise": 7.083,
-      "pros": 26
+      "high": 133.642,
+      "noise": 7.767,
+      "pros": 30
     },
     "hip_turn": {
-      "low": 45.339,
-      "mid": 71.651,
-      "high": 142.938,
-      "noise": 12.776,
-      "pros": 26
+      "low": 43.207,
+      "mid": 69.472,
+      "high": 142.064,
+      "noise": 11.642,
+      "pros": 30
     },
     "shoulder_turn": {
-      "low": 73.268,
+      "low": 70.715,
       "mid": 92.642,
-      "high": 139.463,
-      "noise": 10.82,
-      "pros": 26
+      "high": 139.342,
+      "noise": 11.237,
+      "pros": 30
+    },
+    "racket_back": {
+      "low": 0.329,
+      "mid": 0.821,
+      "high": 1.017,
+      "noise": 0.147,
+      "pros": 30
     },
     "contact_height": {
-      "low": 0.273,
-      "mid": 0.592,
-      "high": 1.139,
+      "low": 0.279,
+      "mid": 0.637,
+      "high": 1.141,
       "noise": 0.145,
-      "pros": 39
+      "pros": 38
     },
     "head_move": {
-      "low": 0.273,
-      "mid": 0.506,
-      "high": 0.934,
+      "low": 0.271,
+      "mid": 0.503,
+      "high": 0.931,
       "noise": 0.116,
-      "pros": 39
+      "pros": 38
+    },
+    "finish_height": {
+      "low": 0.874,
+      "mid": 1.268,
+      "high": 1.508,
+      "noise": 0.11,
+      "pros": 34
     }
   },
   "serve": {
     "knee_bend": {
-      "low": 93.428,
-      "mid": 106.637,
-      "high": 135.5,
-      "noise": 10.252,
-      "pros": 71
+      "low": 93.677,
+      "mid": 107.894,
+      "high": 136.872,
+      "noise": 9.766,
+      "pros": 79
+    },
+    "leg_drive": {
+      "low": 14.87,
+      "mid": 44.065,
+      "high": 65.912,
+      "noise": 9.106,
+      "pros": 79
     },
     "hip_turn": {
-      "low": 43.536,
-      "mid": 69.101,
-      "high": 150.964,
-      "noise": 19.416,
-      "pros": 71
+      "low": 48.024,
+      "mid": 77.632,
+      "high": 154.122,
+      "noise": 20.14,
+      "pros": 79
     },
     "off_arm": {
-      "low": 1.694,
-      "mid": 2.076,
-      "high": 2.198,
+      "low": 1.702,
+      "mid": 2.083,
+      "high": 2.227,
       "noise": 0.209,
-      "pros": 71
+      "pros": 79
     },
     "shoulder_turn": {
-      "low": 48.296,
-      "mid": 69.821,
-      "high": 174.769,
-      "noise": 16.165,
-      "pros": 71
+      "low": 54.003,
+      "mid": 83.327,
+      "high": 174.952,
+      "noise": 20.872,
+      "pros": 79
     },
     "elbow_contact": {
-      "low": 124.581,
-      "mid": 148.259,
-      "high": 164.649,
-      "noise": 12.321,
-      "pros": 81
+      "low": 123.568,
+      "mid": 145.963,
+      "high": 161.244,
+      "noise": 10.412,
+      "pros": 79
     }
   }
 }
