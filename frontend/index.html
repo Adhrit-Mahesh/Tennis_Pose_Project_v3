@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tennis Video Analyzer</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+
+  <!-- The court: pick a video, then wait for the coach -->
+  <header class="court">
+    <div class="court-inner">
+      <h1>Tennis Video Analyzer</h1>
+
+      <form id="form">
+        <label class="box" id="box">
+          <input type="file" id="video" accept="video/*,.mp4,.mov,.avi,.mkv" required>
+          <span class="box-title" id="box-title">Choose a video</span>
+          <span class="box-help" id="box-help">Or drop one here. Film from the front with your whole body in the frame, start a couple of seconds before you swing, and hit 5 or more.</span>
+        </label>
+
+        <div class="fields">
+          <fieldset>
+            <legend>Hitting hand</legend>
+            <label><input type="radio" name="hand" value="right" checked> Right</label>
+            <label><input type="radio" name="hand" value="left"> Left</label>
+          </fieldset>
+          <label class="name">Your name
+            <input type="text" id="player" maxlength="40" autocomplete="given-name" placeholder="So I remember you next time">
+          </label>
+          <button type="submit">Analyze my swings</button>
+        </div>
+        <p class="privacy">Your video is deleted as soon as the coaching is done.</p>
+      </form>
+
+      <div id="working" hidden>
+        <div class="rally" aria-hidden="true"><span class="ball"></span></div>
+        <p class="working-title" role="status">Watching your swings</p>
+        <p><span id="clock">0:00</span> so far. Slow-mo videos can take several minutes. Keep this page open.</p>
+      </div>
+
+      <p id="error" class="error" role="alert" hidden></p>
+    </div>
+  </header>
+
+  <!-- The coaching: app.js fills this in -->
+  <main id="results" tabindex="-1" hidden></main>
+
+</body>
+</html>
